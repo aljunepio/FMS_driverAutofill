@@ -1,5 +1,5 @@
 // ==UserScript==
-// @name         FMS Tech Adnoc static fill
+// @name         FMS Tech Adnoc static fill hidden
 // @match        https://uae.fms-tech.com/ADNOC/Fleet/Driver/Driver*
 // @grant        none
 // ==/UserScript==
@@ -38,11 +38,34 @@
       borderRadius: "8px",
       cursor: "pointer",
       boxShadow: "0 2px 6px rgba(0,0,0,0.25)",
+      display: "none",
     });
 
     btn.addEventListener("click", fillFromClipboard);
     document.body.appendChild(btn);
   }
+
+  // ==================================
+  // KEYBOARD SHORTCUT: CTRL + ALT + P
+  // ==================================
+
+  function togglePasteButton() {
+    const btn = document.getElementById("fms-adnoc-paste-btn");
+
+    if (!btn) {
+      createPasteButton();
+      return;
+    }
+
+    btn.style.display = btn.style.display === "none" ? "block" : "none";
+  }
+
+  document.addEventListener("keydown", function (e) {
+    if (e.ctrlKey && e.altKey && e.key.toLowerCase() === "p") {
+      e.preventDefault();
+      togglePasteButton();
+    }
+  });
 
   /* Wait until page loads and input exists */
   function initButtonCheck() {
@@ -208,13 +231,14 @@
       employeeID: 4,
       extendedID: 9,
       phoneOriginal: 3,
-      driverLiceID: 12,
-      dlExpiration: 13,
-      email: 8,
-      position: 11,
-      site: 5,
+      driverLiceID: 14,
+      dlExpiration: 15,
+      email: 12,
+      position: 10,
+      site: 7,
       division: 6,
-      adsdExpiration: 14,
+      department: 11,
+      adsdExpiration: 16,
     },
     ADNOC_GT: {
       id: 0,
@@ -577,10 +601,14 @@
       const extendInput = document.querySelector("#basicInfo_extendedCode");
       const phoneInput = document.querySelector("#basicInfo_phone1");
       const emailInput = document.querySelector("#basicInfo_email");
+      const siteSelect = document.querySelector("#basicInfo_site");
       const dlExpireInput = document.querySelector(
         "#basicInfo_licenseExpiration",
       );
       const driverLiceInput = document.querySelector("#basicInfo_licenseCode");
+      const accessExpire = document.querySelector(
+        "#basicInfo_accessCardExpiration",
+      );
       // const notifEmailInput = document.querySelector(
       //   "#basicInfo_notificationEmails",
       // );
@@ -592,7 +620,7 @@
       const divisionInput = getDynamicInputByLabel("Division");
       const departmentInput = getDynamicInputByLabel("Department-1");
       const adsdExpireInput = getDynamicInputByLabel("ADSD expiry date");
-      const notiEmailInput = getDynamicInputByLabel("Notification Emails");
+      // const notiEmailInput = document.querySelector("#basicInfo_notificationEmails");
       // const accessExpire = getDynamicInputByLabel("Access Card Expiration Date");
 
       // if (idInput) {
@@ -615,6 +643,22 @@
         emailInput.value = data.email;
         dispatchEvents(emailInput);
       }
+      if (siteSelect) {
+        const siteName = getTokenAt(tokens, 7);
+
+        const matchingOption = [...siteSelect.options].find(
+          (option) =>
+            option.textContent.trim().toLowerCase() === siteName.toLowerCase(),
+        );
+
+        if (matchingOption) {
+          siteSelect.value = matchingOption.value;
+          dispatchEvents(siteSelect);
+        } else {
+          console.warn(`Site not found in dropdown: ${siteName}`);
+          alert(`Site not found in dropdown: ${siteName}`);
+        }
+      }
       if (dlExpireInput) {
         dlExpireInput.value = data.dlExpiration;
         dispatchEvents(dlExpireInput);
@@ -623,9 +667,64 @@
         driverLiceInput.value = data.driverLiceID;
         dispatchEvents(driverLiceInput);
       }
+
+      // ==================================
+      // NOTIFICATION EMAILS (COLUMNS 13 & 14)
+      // ==================================
+
+      const notiEmailInput = document.querySelector(
+        "#basicInfo_notificationEmails",
+      );
+
       if (notiEmailInput) {
-        notiEmailInput.value = data.email;
-        dispatchEvents(notiEmailInput);
+        const primaryEmail = getTokenAt(tokens, 12).trim();
+        const secondaryEmail = getTokenAt(tokens, 13).trim();
+
+        // Collect available emails and remove duplicates
+        const emails = [
+          ...new Set([primaryEmail, secondaryEmail].filter(Boolean)),
+        ];
+
+        if (emails.length > 0) {
+          const tagsContainer = notiEmailInput.parentElement.querySelector(
+            ".bootstrap-tagsinput",
+          );
+
+          if (tagsContainer) {
+            // Remove existing email tags
+            tagsContainer
+              .querySelectorAll(".tag")
+              .forEach((tag) => tag.remove());
+
+            // Add each email as a separate tag
+            emails.forEach((email) => {
+              const tag = document.createElement("span");
+              tag.className = "tag label label-info";
+              tag.textContent = email;
+
+              const removeButton = document.createElement("span");
+              removeButton.setAttribute("data-role", "remove");
+
+              tag.appendChild(removeButton);
+
+              const visibleInput = tagsContainer.querySelector("input");
+
+              if (visibleInput) {
+                tagsContainer.insertBefore(tag, visibleInput);
+              } else {
+                tagsContainer.appendChild(tag);
+              }
+            });
+
+            // Update the actual input (semicolon-separated)
+            notiEmailInput.value = emails.join(";");
+
+            // Trigger events
+            dispatchEvents(notiEmailInput);
+          } else {
+            console.warn("Notification Emails tags container not found.");
+          }
+        }
       }
       if (employeeIDInput) {
         employeeIDInput.value = data.employeeID || "0";
@@ -667,6 +766,7 @@
       alert(`Index[5] value: "${getTokenAt(tokens, 5)}"\nDetected company: "${companyLabel || "Unknown"}"\nID: ${data.id}\nName: ${data.nameOriginal}\nPhone: ${data.phoneOriginal}\nEmail: ${data.email}`);
 
       logPasteAction(data);
+      togglePasteButton();
 
       //      const newBtn = [...document.querySelectorAll("a.btn.btn-primary")].find(
       //        (a) =>
